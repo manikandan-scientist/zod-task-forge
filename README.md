@@ -1,191 +1,392 @@
 # ZOD TASKFORGE AI
 
-Automated Repository-Aware Coding Task Generation & Validation Platform for [`colinhacks/zod`](https://github.com/colinhacks/zod) and **Harbor v0.25.0**.
+**Repository-Aware Coding Task Generation and Validation Platform**
 
-Built for the **Innodata Hackathon 2026 – Coding Task Factory** track.
+Built around the [Zod](https://github.com/colinhacks/zod) TypeScript repository and Harbor v0.25.0.
+
+**Innodata Hackathon 2026 – Coding Task Factory**
+
+---
 
 ## 1. Project Overview
 
-ZOD TASKFORGE AI is a repository-aware engineering task factory that transforms an actual open-source TypeScript codebase (`colinhacks/zod`) at a verified Git commit SHA into Harbor v0.25.0–compatible coding benchmark packages, complete with isolated Git worktree reference solutions, baseline-vs-reference Vitest execution verification, 12-point automated validation, and transparent rule-based quality scoring.
+ZOD TASKFORGE AI is a repository-aware engineering task generation platform designed to create, test, validate, and package software engineering tasks from real-world open-source codebases.
 
-## 2. Hackathon Challenge Alignment
+The system uses the Zod TypeScript repository as its primary source. It analyzes repository structure, identifies existing files and exported symbols, generates coding tasks, prepares independent reference solutions, and validates task correctness through automated testing.
 
-- **Repository Grounding**: Clones `https://github.com/colinhacks/zod`, verifies exact baseline commit SHAs, and extracts real exported functions, classes, types, schemas, and test files via `scripts/ts_ast_extractor.mjs`.
-- **Anti-Hallucination Guardrails**: Every generated task is checked against the cloned file tree and AST symbol table before persistence.
-- **Isolated Reference Solutions**: Solutions are implemented in dedicated Git worktrees (`workspaces/worktrees/<task_id>-sol`) so the baseline clone stays untouched.
-- **Dual-Run Test Discrimination**: Generated Vitest tests run against both the baseline commit (verifying failure before fix) and the reference worktree (verifying pass + regression safety).
-- **Harbor v0.25.0 Native**: Packages tasks using `harbor==0.25.0` (`TaskConfig` `schema_version = "1.4"`) and validates them with `harbor lint --json`.
-- **Zero Fake Data**: Starts with an empty SQLite database; every metric, commit SHA, diff, exit code, and score comes strictly from real operations.
+The platform also supports Harbor v0.25.0-compatible task packaging to enable standardized coding-agent evaluation.
 
-## 3. Problem Statement
+## 2. Problem Statement
 
-Creating high-signal coding agent benchmarks manually is slow, error-prone, and often suffers from unverified prompts, leaked solutions, missing regression tests, or invalid container definitions. Automated synthesis without repository grounding hallucinates nonexistent symbols and fails reproducibility checks.
+Creating reliable coding tasks for AI coding agents requires significant manual effort.
 
-## 4. Proposed Solution
+Common challenges include:
 
-A 10-stage deterministic + AI-assisted pipeline:
+- Tasks referencing files or functions that do not exist.
+- Unclear requirements and acceptance criteria.
+- Missing or ineffective test cases.
+- Reference solutions modifying the original repository.
+- Lack of reproducible testing environments.
+- Inconsistent task packaging and validation.
+
+These issues reduce the reliability of coding benchmarks and make it difficult to evaluate coding agents consistently.
+
+## 3. Proposed Solution
+
+ZOD TASKFORGE AI provides an integrated workflow for repository analysis, task generation, reference implementation, automated testing, and validation.
+
+### Key Features
+
+- **Repository Analysis:** Clones and analyzes the selected Git repository.
+- **Commit Verification:** Records and verifies the baseline commit SHA.
+- **Automated Task Generation:** Creates coding tasks based on actual repository files and symbols.
+- **Reference Solutions:** Creates isolated reference implementations using Git worktrees.
+- **Automated Testing:** Runs generated Vitest tests against baseline and reference implementations.
+- **Harbor Integration:** Generates Harbor-compatible task packages.
+- **Task Validation:** Evaluates task quality, correctness, and reproducibility.
+- **Quality Scoring:** Produces a weighted quality score based on validation criteria.
+
+## 4. System Workflow
 
 ```text
-SOURCE REPOSITORY (colinhacks/zod)
-  ↓  git clone + checkout + commit SHA verification
-REPOSITORY ANALYSIS
-  ↓  scripts/ts_ast_extractor.mjs (TypeScript AST & exports)
-CODE STRUCTURE EXTRACTION
-  ↓  Gemini structured generation + AST/file grounding check
-TASK GENERATION
-  ↓  git worktree add + reference edits + git apply --check
-REFERENCE SOLUTION CREATION
-  ↓  Vitest suite generation + dual baseline/reference runs
-TEST GENERATION & EXECUTION
-  ↓  harbor.models.task.config.TaskConfig (schema_version="1.4")
-HARBOR TASK PACKAGING & LINT (harbor==0.25.0)
-  ↓  docker / harbor run -a oracle (when Docker is available)
-DOCKER EXECUTION
-  ↓  12-point evidence check (PASSED / FAILED / NEEDS_REVIEW)
-AUTOMATED VALIDATION
-  ↓  7-dimension weighted rubric
-TASK QUALITY REPORT & EXPORT
+        SOURCE REPOSITORY
+          (Zod / GitHub)
+                |
+                v
+       REPOSITORY ANALYSIS
+                |
+                v
+        CODE STRUCTURE
+          EXTRACTION
+                |
+                v
+        TASK GENERATION
+                |
+                v
+     REFERENCE SOLUTION
+          CREATION
+                |
+                v
+       AUTOMATED TESTING
+                |
+                v
+       HARBOR PACKAGING
+                |
+                v
+      TASK VALIDATION
+                |
+                v
+       QUALITY REPORT
+          & EXPORT
 ```
 
-## 5. System Architecture & Technology Stack
+## 5. Technology Stack
 
-- **Frontend**: React 19, TypeScript, Vite, Tailwind CSS v4, Lucide React, Recharts (`src/`)
-- **Server Bridge**: Express + `tsx` on port `3000` proxying `/api/*` to FastAPI (`server.ts`)
-- **Backend**: Python 3.12, FastAPI, Pydantic v2, SQLAlchemy 2.x (`backend/app/`)
-- **Database**: SQLite (`data/taskforge.db`) with 8 core persistent models + `AppSettings`
-- **AST Tooling**: `scripts/ts_ast_extractor.mjs` (TypeScript Compiler API when installed in target repo, structural TypeScript scanner fallback)
-- **LLM Engine**: Server-side `google-genai` SDK (`gemini-4-hydrogen` default)
-- **Benchmark Harness**: `harbor==0.25.0` (`harbor lint`, `TaskConfig` schema `1.4`, `harbor run`)
+| Component | Technologies |
+|---|---|
+| Frontend | React 19, TypeScript, Vite |
+| UI Framework | Tailwind CSS v4 |
+| Server Bridge | Express, tsx |
+| Backend | Python 3.12, FastAPI |
+| Data Validation | Pydantic |
+| Database | SQLite, SQLAlchemy |
+| Repository Management | Git |
+| Code Analysis | TypeScript AST |
+| Testing | Vitest, Pytest |
+| Task Execution | Harbor v0.25.0 |
+| Containerization | Docker |
+| AI Integration | Google GenAI SDK |
 
-## 6. Installation Instructions
+## 6. Installation
 
 ### Prerequisites
 
-- Node.js 22+ and `npm` / `bun`
-- Python 3.12+ (managed via `uv` or standard venv)
-- `git`
-- Optional for container execution: Docker Engine / Docker Desktop
+Make sure the following tools are installed:
 
-### Setup
+- Node.js 22+
+- npm or bun
+- Python 3.12+
+- Git
+- Docker (required for container-based execution)
+
+### Step 1: Clone the Project
 
 ```bash
-# 1. Install Node.js frontend and bridge dependencies
+git clone https://github.com/manikandan-scientist/zod-taskforge.git
+
+cd zod-taskforge
+```
+
+### Step 2: Install Frontend Dependencies
+
+```bash
 npm install
+```
 
-# 2. Install Python 3.12 backend dependencies (including harbor==0.25.0)
+### Step 3: Configure Python Environment
+
+```bash
 uv venv backend/.venv --python 3.12
+
 uv pip install --python backend/.venv/bin/python -r backend/requirements.txt
+```
 
-# 3. Configure environment variables
+### Step 4: Configure Environment Variables
+
+Create a local environment file:
+
+```bash
 cp .env.example .env
-# Set GEMINI_API_KEY in .env (or AI Studio Secrets)
+```
 
-# 4. Start full-stack dev server (Express + Vite on :3000, FastAPI on :8000)
+Configure the required environment variables, including the model API key.
+
+Keep API keys and other credentials private. Do not commit `.env` to GitHub.
+
+### Step 5: Start the Application
+
+```bash
 npm run dev
 ```
 
-Or run via Docker Compose on a Docker host:
+The development environment uses:
+
+- Frontend and Express server: `http://localhost:3000`
+- FastAPI backend: `http://localhost:8000`
+
+### Docker Deployment
+
+To start using Docker Compose:
 
 ```bash
 docker compose up --build
 ```
 
-## 7. Repository Cloning & Baseline Commit Verification
+## 7. Repository Analysis
 
-1. Open **Repository Analyzer** (`POST /api/repositories/clone`).
-2. Default repository URL is `https://github.com/colinhacks/zod` on `main`.
-3. Optionally supply a specific commit SHA, or verify/switch commits later via **Verify & Pin Commit** (`POST /api/repositories/verify-commit`).
-4. Run **Run AST Analysis** (`POST /api/repositories/analyze`) to persist a `RepositorySnapshot` containing tracked files, `package.json` workspace metadata, test files, and exported symbols.
+The platform uses the Zod repository as its default source:
 
-## 8. Task Generation Workflow
+```text
+https://github.com/colinhacks/zod
+```
 
-Open **Task Generator** (`POST /api/tasks/generate`), select an AST snapshot, choose one of the 8 supported categories (`Bug Fixing`, `Feature Implementation`, `TypeScript Type Improvements`, `Validation Logic`, `API Behavior Changes`, `Error Handling`, `Refactoring`, `Test Coverage Improvements`), choose difficulty (`easy`, `medium`, `hard`), and optionally pin a specific Zod source file.
+The repository analysis workflow:
 
-## 9. Reference Solution Workflow
+1. Clones the selected repository.
+2. Checks out the requested branch or commit.
+3. Records the baseline commit SHA.
+4. Extracts TypeScript source files.
+5. Identifies exported functions, classes, types, and schemas.
+6. Collects existing test files and repository metadata.
+7. Stores the analysis results for task generation.
 
-In **Generated Tasks** or **Reference Solutions** (`POST /api/tasks/{task_id}/reference-solution`), TaskForge creates an isolated Git worktree (`workspaces/worktrees/<task_id>-sol`), implements changes strictly inside the worktree, generates a `git diff` patch + SHA-256 digest, commits on `taskforge/<task_id>`, and verifies clean application with `git apply --check`.
+## 8. Task Generation
+
+The Task Generator creates coding tasks using repository analysis results.
+
+### Supported Task Categories
+
+1. Bug Fixing
+2. Feature Implementation
+3. TypeScript Type Improvements
+4. Validation Logic
+5. API Behavior Changes
+6. Error Handling
+7. Refactoring
+8. Test Coverage Improvements
+
+### Difficulty Levels
+
+- Easy
+- Medium
+- Hard
+
+Generated tasks include requirements, expected behavior, acceptance criteria, and relevant repository references.
+
+## 9. Reference Solution Generation
+
+Reference implementations are created separately from the original repository checkout.
+
+The workflow:
+
+1. Creates an isolated Git worktree.
+2. Implements the required changes.
+3. Generates a Git patch.
+4. Calculates a SHA-256 digest.
+5. Checks patch applicability.
+6. Preserves the baseline repository state.
+
+This approach helps prevent reference changes from affecting the original source checkout.
 
 ## 10. Automated Testing
 
-In **Test Validation** (`POST /api/tasks/{task_id}/tests/run`), TaskForge generates a Vitest file (`*.test.ts`) and runs it twice:
-1. Against an isolated baseline worktree at `baseline_commit_sha` (expected to fail before the fix).
-2. Against the reference solution worktree alongside matching existing Zod regression tests (expected to exit `0`).
+The platform uses Vitest for generated TypeScript test suites.
 
-## 11. Harbor v0.25.0 Integration & Docker Execution
+Testing is performed in two stages:
 
-Harbor packages are generated under `harbor_tasks/<task_slug>/` using `harbor.models.task.config.TaskConfig` (`schema_version = "1.4"`):
+**Baseline Testing**
+
+The generated tests are executed against the original baseline commit to check whether the requested behavior is missing.
+
+**Reference Solution Testing**
+
+The same tests are executed against the reference implementation to verify the expected behavior.
+
+Existing regression tests are also considered to identify unintended changes.
+
+## 11. Harbor Integration
+
+The project targets Harbor v0.25.0 for standardized task packaging and execution.
+
+Generated task packages are organized under:
 
 ```text
 harbor_tasks/<task_slug>/
-├── task.toml               # schema_version = "1.4", [task], [metadata], [verifier], [agent], [environment]
-├── instruction.md          # Task prompt without solution leaks
-├── README.md               # Verification commands
+│
+├── task.toml
+├── instruction.md
+├── README.md
+│
 ├── environment/
-│   └── Dockerfile          # Pinned node:22.14.0-bookworm + git checkout at baseline SHA
+│   └── Dockerfile
+│
 ├── solution/
-│   ├── solve.sh            # Applies solution.patch inside /workspace
-│   └── solution.patch      # Verified git diff
+│   ├── solve.sh
+│   └── solution.patch
+│
 └── tests/
-    ├── Dockerfile          # Separate verifier image (when verifier_mode = "separate")
-    ├── test.sh             # Runs Vitest & writes 1 or 0 to /logs/verifier/reward.txt
-    └── generated.test.ts   # Generated Vitest verification suite
+    ├── Dockerfile
+    ├── test.sh
+    └── generated.test.ts
 ```
 
-Every package is statically checked with the installed `harbor==0.25.0` CLI:
+### Validate a Harbor Package
 
 ```bash
 backend/.venv/bin/harbor lint harbor_tasks/<task_slug> --json
 ```
 
-When Docker is available, execute live oracle verification:
+### Execute a Harbor Task
+
+When Docker is available:
 
 ```bash
 backend/.venv/bin/harbor run -p harbor_tasks/<task_slug> -a oracle
 ```
 
-## 12. Validation & Evaluation Methodology
+Live execution requires a working Docker environment.
 
-`backend/app/services/validation_engine.py` evaluates 12 concrete checks (`source_repository_exists`, `baseline_commit_valid`, `referenced_files_exist`, `referenced_symbols_exist`, `instructions_clear_no_leak`, `acceptance_criteria_testable`, `dependencies_available`, `reference_solution_applies_cleanly`, `tests_execute_and_discriminate`, `regression_checks_pass`, `harbor_package_valid`, `reproducibility_verified`) and assigns `PASSED`, `FAILED`, or `NEEDS_REVIEW`.
+## 12. Validation and Quality Assessment
 
-`backend/app/services/quality_scorer.py` computes a weighted 0–100 score from:
-- `task_clarity` (15%)
-- `repository_relevance` (15%)
-- `implementation_feasibility` (15%)
-- `test_coverage` (20%)
-- `regression_safety` (15%)
-- `reproducibility` (10%)
-- `technical_complexity` (10%)
+The validation engine checks task quality across multiple dimensions.
+
+### Validation Criteria
+
+- Source repository availability
+- Baseline commit verification
+- Referenced file existence
+- Referenced symbol existence
+- Instruction clarity
+- Acceptance criteria
+- Dependency availability
+- Reference patch applicability
+- Automated test execution
+- Regression test results
+- Harbor package validation
+- Reproducibility
+
+Each validation check is assigned one of the following statuses:
+
+- `PASSED`
+- `FAILED`
+- `NEEDS_REVIEW`
+
+### Quality Scoring
+
+The quality scorer uses the following weighted criteria:
+
+| Evaluation Criteria | Weight |
+|---|---:|
+| Task Clarity | 15% |
+| Repository Relevance | 15% |
+| Implementation Feasibility | 15% |
+| Test Coverage | 20% |
+| Regression Safety | 15% |
+| Reproducibility | 10% |
+| Technical Complexity | 10% |
+| **Total** | **100%** |
+
+Scores are intended to reflect actual validation evidence.
 
 ## 13. API Documentation
 
-Interactive OpenAPI/Swagger documentation is served by FastAPI at `/docs` (port 8000 directly or proxied). Key endpoints:
+FastAPI provides interactive API documentation at:
 
-- `GET /api/health` — DB & runtime capability checks
-- `GET /api/dashboard/overview` — Real persisted counts and breakdowns
-- `POST /api/repositories/clone` — Clone/fetch GitHub repository
-- `POST /api/repositories/verify-commit` — Verify & pin commit SHA
-- `POST /api/repositories/analyze` — Run TypeScript AST extraction
-- `POST /api/tasks/generate` — Generate AST-grounded tasks
-- `GET /api/tasks` / `GET /api/tasks/{task_id}` — Retrieve tasks & artifacts
-- `POST /api/tasks/{task_id}/reference-solution` — Create isolated worktree solution
-- `POST /api/tasks/{task_id}/tests/run` — Run baseline vs reference + regression Vitest
-- `POST /api/harbor/package` — Generate Harbor v0.25.0 package & run `harbor lint`
-- `POST /api/harbor/execute` — Run `harbor run` when Docker daemon is present
-- `POST /api/tasks/{task_id}/validate` — Run 12-point validation & quality scorer
-- `GET /api/exports/task/{task_id}`, `POST /api/exports/collection`, `GET /api/exports/validation/{task_id}`, `GET /api/exports/tests/{task_id}`, `GET /api/exports/harbor/{task_id}` — Export JSON and `.tar.gz` bundles
+```text
+http://localhost:8000/docs
+```
+
+### Main API Endpoints
+
+| Method | Endpoint | Description |
+|---|---|---|
+| GET | `/api/health` | Application health check |
+| GET | `/api/dashboard/overview` | Dashboard statistics |
+| POST | `/api/repositories/clone` | Clone repository |
+| POST | `/api/repositories/verify-commit` | Verify baseline commit |
+| POST | `/api/repositories/analyze` | Analyze repository |
+| POST | `/api/tasks/generate` | Generate coding tasks |
+| GET | `/api/tasks` | List generated tasks |
+| GET | `/api/tasks/{task_id}` | Retrieve task details |
+| POST | `/api/tasks/{task_id}/reference-solution` | Generate reference solution |
+| POST | `/api/tasks/{task_id}/tests/run` | Execute automated tests |
+| POST | `/api/harbor/package` | Generate Harbor package |
+| POST | `/api/harbor/execute` | Execute Harbor task |
+| POST | `/api/tasks/{task_id}/validate` | Validate generated task |
 
 ## 14. Running Tests
 
-```bash
-# Backend automated test suite
-backend/.venv/bin/pytest backend/tests -v
+### Backend Tests
 
-# Frontend TypeScript check & production Vite build
+```bash
+backend/.venv/bin/pytest backend/tests -v
+```
+
+### Frontend Checks
+
+```bash
 npm run lint
+```
+
+### Production Build
+
+```bash
 npm run build
 ```
 
-## 15. Known Limitations & Future Improvements
+## 15. Future Improvements
 
-- **Docker-in-Sandbox**: Environments without a Docker daemon (such as restricted cloud sandboxes) validate Harbor v0.25.0 packages via `harbor lint --json` and local Vitest worktrees while marking live container execution as `UNVERIFIED_NO_DOCKER`.
-- **Future Improvements**: Add multi-agent comparison runs (`harbor run -a ...`) and TypeScript compiler (`tsc --noEmit`) type-level test assertions (`vitest.compile.config.ts`) inside Harbor verifiers.
+Potential improvements include:
+
+- Multi-agent coding evaluation.
+- Advanced TypeScript compiler-based validation.
+- Expanded repository support.
+- Improved task difficulty classification.
+- Additional benchmark evaluation metrics.
+- Enhanced task reproducibility and execution reporting.
+
+## 16. Project Information
+
+**Project Name:** ZOD TASKFORGE AI
+
+**Hackathon:** Innodata Hackathon 2026
+
+**Track:** Coding Task Factory
+
+**Primary Repository:** [colinhacks/zod](https://github.com/colinhacks/zod)
+
+**Project Repository:** [manikandan-scientist/zod-taskforge](https://github.com/manikandan-scientist/zod-taskforge)
+
+---
+
+*ZOD TASKFORGE AI — Building reproducible, repository-grounded coding tasks for reliable software engineering evaluation.*
