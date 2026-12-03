@@ -1,0 +1,25 @@
+services:
+  taskforge:
+    build:
+      context: .
+      dockerfile_inline: |
+        FROM node:22.14.0-bookworm
+        RUN apt-get update && apt-get install -y --no-install-recommends python3 python3-venv git curl ca-certificates && rm -rf /var/lib/apt/lists/*
+        WORKDIR /app
+        COPY package*.json ./
+        RUN npm install
+        COPY backend/requirements.txt ./backend/requirements.txt
+        RUN curl -LsSf https://astral.sh/uv/install.sh | sh && /root/.local/bin/uv venv backend/.venv --python 3.12 && /root/.local/bin/uv pip install --python backend/.venv/bin/python -r backend/requirements.txt
+        COPY . .
+        EXPOSE 3000 8000
+        CMD ["npm", "run", "dev"]
+    ports:
+      - "3000:3000"
+      - "8000:8000"
+    environment:
+      - GEMINI_API_KEY=${GEMINI_API_KEY}
+    volumes:
+      - ./data:/app/data
+      - ./harbor_tasks:/app/harbor_tasks
+      - ./generated_tasks:/app/generated_tasks
+      - /var/run/docker.sock:/var/run/docker.sock

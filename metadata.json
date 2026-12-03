@@ -1,0 +1,6 @@
+{
+  "name": "ZOD TASKFORGE AI",
+  "description": "Automated Repository-Aware Coding Task Generation & Validation Platform for colinhacks/zod and Harbor v0.25.x.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
